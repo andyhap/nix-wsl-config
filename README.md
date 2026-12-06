@@ -19,6 +19,7 @@ This repo serves as a backup of my setup and as a reference for anyone who wants
 | **AI Agents** | [Claude Code](https://github.com/sadjow/claude-code-nix) · [Google Antigravity CLI](https://github.com/jacopone/antigravity-nix) |
 | **T3 Code** | [T3 Code](https://t3.codes) server as a user service, reached from the Windows T3 Code app through T3 Connect |
 | **Prompt** | Starship with the Catppuccin Mocha theme |
+| **Lightweight** | Journal capped at 100 MB · core dumps not stored · no `logrotate` · WSLg off (via `.wslconfig`) |
 
 ## Directory Structure
 
@@ -106,6 +107,30 @@ t3-restart        # start the server with the new authorization
 On Windows, keep the T3 Code **WSL backend disabled** (Settings) so opening the app never starts WSL. The NixOS environment appears in the app through T3 Connect while NixOS is running.
 
 > If you don't use T3 Code, remove `../services/t3.nix` from `modules/system/services.nix`.
+
+### 6. (Optional) Windows-side `.wslconfig`
+
+WSL2 VM settings live on Windows, outside this repo, in `%UserProfile%\.wslconfig` (from NixOS: `/mnt/c/Users/<you>/.wslconfig`). They apply to every WSL distro. Mine:
+
+```ini
+[general]
+instanceIdleTimeout=5000
+
+[wsl2]
+guiApplications=false
+memory=3GB
+processors=6
+swap=13GB
+localhostForwarding=true
+vmIdleTimeout=5000
+
+[experimental]
+autoMemoryReclaim=gradual
+```
+
+`guiApplications=false` turns WSLg off (no Weston/PulseAudio in the VM), and `autoMemoryReclaim=gradual` returns unused page cache to Windows. Run `wsl --shutdown` afterwards so the new settings take effect.
+
+> Drop `guiApplications=false` if you need Linux GUI apps.
 
 ## Daily Usage
 
@@ -198,7 +223,7 @@ direnv allow
 - **Builds are limited** (`max-jobs = 1`, `cores = 2`) in `modules/system/nix.nix` so WSL doesn't eat up Windows' RAM/CPU. Raise them if your machine can handle it.
 - **`auto-optimise-store`** is enabled to save space on the VHDX disk.
 - **Kept lightweight** (`modules/system/lightweight.nix`): the journal is capped at 100 MB (it is mmap'd, so it also counts as page cache), `systemd-coredump` only logs crashes instead of storing the core, and `logrotate` is off (it only rotated `btmp`/`wtmp`).
-- **WSLg is off** on the Windows side (`guiApplications=false` under `[wsl2]` in `%UserProfile%\.wslconfig`), so no Weston/PulseAudio runs in the VM. Remove that line if you need Linux GUI apps.
+- **WSLg is off** on the Windows side (`guiApplications=false` in `.wslconfig`, see Installation step 6), so no Weston/PulseAudio runs in the VM.
 - Home Manager is used as a NixOS module (`useGlobalPkgs` + `useUserPackages`), so a single `rebuild` applies both the system and the user configuration.
 - External flake inputs (`claude-code`, `antigravity-nix`) are passed to modules via `specialArgs` / `extraSpecialArgs`.
 - **`nix-ld`** provides common libraries (`libstdc++`, `zlib`, `openssl`, `curl`, `glib`, `libxcrypt`) for prebuilt binaries such as the `t3` CLI, editor remote servers, or npm packages that download native binaries. Add libraries to `modules/system/nix-ld.nix` when such a binary complains about a missing `.so`.

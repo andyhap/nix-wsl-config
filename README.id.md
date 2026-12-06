@@ -19,6 +19,7 @@ Repo ini berfungsi sebagai cadangan setup saya sekaligus referensi kalau ada yan
 | **AI Agents** | [Claude Code](https://github.com/sadjow/claude-code-nix) · [Google Antigravity CLI](https://github.com/jacopone/antigravity-nix) |
 | **T3 Code** | Server [T3 Code](https://t3.codes) sebagai user service, diakses dari aplikasi T3 Code Windows lewat T3 Connect |
 | **Prompt** | Starship dengan tema Catppuccin Mocha |
+| **Ringan** | Journal dibatasi 100 MB · core dump tidak disimpan · tanpa `logrotate` · WSLg mati (lewat `.wslconfig`) |
 
 ## Struktur Direktori
 
@@ -106,6 +107,30 @@ t3-restart        # jalankan server dengan otorisasi baru
 Di Windows, biarkan **WSL backend** T3 Code dalam keadaan **nonaktif** (Settings) supaya membuka aplikasi tidak pernah menyalakan WSL. Environment NixOS muncul di aplikasi lewat T3 Connect selama NixOS berjalan.
 
 > Kalau tidak memakai T3 Code, hapus `../services/t3.nix` dari `modules/system/services.nix`.
+
+### 6. (Opsional) `.wslconfig` di sisi Windows
+
+Pengaturan VM WSL2 ada di Windows, di luar repo ini, yaitu `%UserProfile%\.wslconfig` (dari NixOS: `/mnt/c/Users/<kamu>/.wslconfig`). Pengaturan ini berlaku untuk semua distro WSL. Punya saya:
+
+```ini
+[general]
+instanceIdleTimeout=5000
+
+[wsl2]
+guiApplications=false
+memory=3GB
+processors=6
+swap=13GB
+localhostForwarding=true
+vmIdleTimeout=5000
+
+[experimental]
+autoMemoryReclaim=gradual
+```
+
+`guiApplications=false` mematikan WSLg (tidak ada Weston/PulseAudio di VM), dan `autoMemoryReclaim=gradual` mengembalikan page cache yang tidak terpakai ke Windows. Setelah itu jalankan `wsl --shutdown` supaya pengaturan baru berlaku.
+
+> Hapus `guiApplications=false` kalau kamu butuh aplikasi GUI Linux.
 
 ## Penggunaan Sehari-hari
 
@@ -198,7 +223,7 @@ direnv allow
 - **Build dibatasi** (`max-jobs = 1`, `cores = 2`) di `modules/system/nix.nix` agar WSL tidak menghabiskan RAM/CPU Windows. Naikkan kalau mesin kamu kuat.
 - **`auto-optimise-store`** aktif untuk menghemat ruang disk VHDX.
 - **Dibuat ringan** (`modules/system/lightweight.nix`): journal dibatasi 100 MB (journal di-mmap, jadi ikut terhitung sebagai page cache), `systemd-coredump` hanya mencatat crash tanpa menyimpan core, dan `logrotate` dimatikan (sebelumnya hanya memutar `btmp`/`wtmp`).
-- **WSLg dimatikan** di sisi Windows (`guiApplications=false` di bawah `[wsl2]` pada `%UserProfile%\.wslconfig`), sehingga Weston/PulseAudio tidak berjalan di VM. Hapus baris itu kalau kamu butuh aplikasi GUI Linux.
+- **WSLg dimatikan** di sisi Windows (`guiApplications=false` di `.wslconfig`, lihat langkah Instalasi 6), sehingga Weston/PulseAudio tidak berjalan di VM.
 - Home Manager dipakai sebagai modul NixOS (`useGlobalPkgs` + `useUserPackages`), jadi cukup satu perintah `rebuild` untuk sistem dan user sekaligus.
 - Input flake eksternal (`claude-code`, `antigravity-nix`) diteruskan ke modul lewat `specialArgs` / `extraSpecialArgs`.
 - **`nix-ld`** menyediakan library umum (`libstdc++`, `zlib`, `openssl`, `curl`, `glib`, `libxcrypt`) untuk binary prebuilt seperti CLI `t3`, remote server editor, atau paket npm yang mengunduh binary native. Tambahkan library di `modules/system/nix-ld.nix` kalau binary semacam itu mengeluh soal `.so` yang hilang.
