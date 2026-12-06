@@ -38,7 +38,8 @@ This repo serves as a backup of my setup and as a reference for anyone who wants
     │   ├── nix-ld.nix            # Run prebuilt (non-Nix) dynamic binaries
     │   ├── packages.nix          # Imports the development module
     │   ├── services.nix          # Imports services (PostgreSQL, Redis, T3 Code)
-    │   └── direnv.nix            # direnv + nix-direnv
+    │   ├── direnv.nix            # direnv + nix-direnv
+    │   └── lightweight.nix       # Small journal, no core dumps kept, no logrotate
     ├── development/default.nix   # Programming languages & toolchains
     ├── services/
     │   ├── postgresql.nix        # PostgreSQL 18, localhost-only, scram-sha-256
@@ -196,6 +197,8 @@ direnv allow
 
 - **Builds are limited** (`max-jobs = 1`, `cores = 2`) in `modules/system/nix.nix` so WSL doesn't eat up Windows' RAM/CPU. Raise them if your machine can handle it.
 - **`auto-optimise-store`** is enabled to save space on the VHDX disk.
+- **Kept lightweight** (`modules/system/lightweight.nix`): the journal is capped at 100 MB (it is mmap'd, so it also counts as page cache), `systemd-coredump` only logs crashes instead of storing the core, and `logrotate` is off (it only rotated `btmp`/`wtmp`).
+- **WSLg is off** on the Windows side (`guiApplications=false` under `[wsl2]` in `%UserProfile%\.wslconfig`), so no Weston/PulseAudio runs in the VM. Remove that line if you need Linux GUI apps.
 - Home Manager is used as a NixOS module (`useGlobalPkgs` + `useUserPackages`), so a single `rebuild` applies both the system and the user configuration.
 - External flake inputs (`claude-code`, `antigravity-nix`) are passed to modules via `specialArgs` / `extraSpecialArgs`.
 - **`nix-ld`** provides common libraries (`libstdc++`, `zlib`, `openssl`, `curl`, `glib`, `libxcrypt`) for prebuilt binaries such as the `t3` CLI, editor remote servers, or npm packages that download native binaries. Add libraries to `modules/system/nix-ld.nix` when such a binary complains about a missing `.so`.

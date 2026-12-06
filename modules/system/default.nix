@@ -7,5 +7,6 @@
     ./packages.nix
     ./services.nix
     ./direnv.nix
+    ./lightweight.nix
   ];
 }

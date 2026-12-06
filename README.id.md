@@ -38,7 +38,8 @@ Repo ini berfungsi sebagai cadangan setup saya sekaligus referensi kalau ada yan
     │   ├── nix-ld.nix            # Menjalankan binary dinamis prebuilt (non-Nix)
     │   ├── packages.nix          # Import modul development
     │   ├── services.nix          # Import service (PostgreSQL, Redis, T3 Code)
-    │   └── direnv.nix            # direnv + nix-direnv
+    │   ├── direnv.nix            # direnv + nix-direnv
+    │   └── lightweight.nix       # Journal kecil, core dump tidak disimpan, tanpa logrotate
     ├── development/default.nix   # Bahasa pemrograman & toolchain
     ├── services/
     │   ├── postgresql.nix        # PostgreSQL 18, localhost-only, scram-sha-256
@@ -196,6 +197,8 @@ direnv allow
 
 - **Build dibatasi** (`max-jobs = 1`, `cores = 2`) di `modules/system/nix.nix` agar WSL tidak menghabiskan RAM/CPU Windows. Naikkan kalau mesin kamu kuat.
 - **`auto-optimise-store`** aktif untuk menghemat ruang disk VHDX.
+- **Dibuat ringan** (`modules/system/lightweight.nix`): journal dibatasi 100 MB (journal di-mmap, jadi ikut terhitung sebagai page cache), `systemd-coredump` hanya mencatat crash tanpa menyimpan core, dan `logrotate` dimatikan (sebelumnya hanya memutar `btmp`/`wtmp`).
+- **WSLg dimatikan** di sisi Windows (`guiApplications=false` di bawah `[wsl2]` pada `%UserProfile%\.wslconfig`), sehingga Weston/PulseAudio tidak berjalan di VM. Hapus baris itu kalau kamu butuh aplikasi GUI Linux.
 - Home Manager dipakai sebagai modul NixOS (`useGlobalPkgs` + `useUserPackages`), jadi cukup satu perintah `rebuild` untuk sistem dan user sekaligus.
 - Input flake eksternal (`claude-code`, `antigravity-nix`) diteruskan ke modul lewat `specialArgs` / `extraSpecialArgs`.
 - **`nix-ld`** menyediakan library umum (`libstdc++`, `zlib`, `openssl`, `curl`, `glib`, `libxcrypt`) untuk binary prebuilt seperti CLI `t3`, remote server editor, atau paket npm yang mengunduh binary native. Tambahkan library di `modules/system/nix-ld.nix` kalau binary semacam itu mengeluh soal `.so` yang hilang.
