@@ -44,6 +44,13 @@
       restart-redis = "sudo systemctl restart redis.service";
       status-redis = "systemctl status redis.service --no-pager";
 
+      # T3 Code server (user service; starts with NixOS, reached via T3 Connect)
+      t3-up = "systemctl --user start t3-server";
+      t3-down = "systemctl --user stop t3-server";
+      t3-restart = "systemctl --user restart t3-server";
+      t3-status = "systemctl --user status t3-server --no-pager; t3 connect status";
+      t3-logs = "journalctl --user -u t3-server -f";
+
       # Nix maintenance
       gc = "nix store gc";
       nix-clean = "nix store gc && nix store optimise";
