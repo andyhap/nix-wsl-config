@@ -15,7 +15,9 @@ This repo serves as a backup of my setup and as a reference for anyone who wants
 | **Language Servers** | `nixd`, `rust-analyzer`, `python-lsp-server` |
 | **Databases** | PostgreSQL 18 · Redis (neither starts automatically; run them on demand) |
 | **CLI Tools** | git, gh, starship, zoxide, eza, bat, fd, ripgrep, fzf, shellcheck, socat |
+| **Dev Environment** | `direnv` + `nix-direnv` (per-project environments via `.envrc`) · `nix-ld` (runs prebuilt, non-Nix binaries) |
 | **AI Agents** | [Claude Code](https://github.com/sadjow/claude-code-nix) · [Google Antigravity CLI](https://github.com/jacopone/antigravity-nix) |
+| **T3 Code** | [T3 Code](https://t3.codes) server as a user service, reached from the Windows T3 Code app through T3 Connect |
 | **Prompt** | Starship with the Catppuccin Mocha theme |
 
 ## Directory Structure
@@ -29,17 +31,22 @@ This repo serves as a backup of my setup and as a reference for anyone who wants
 │   └── wsl/default.nix           # WSL host: timezone, home-manager, stateVersion
 └── modules/
     ├── system/                   # System-level (NixOS) modules
+    │   ├── default.nix           # Imports all system modules
     │   ├── wsl.nix               # NixOS-WSL settings (default user)
     │   ├── users.nix             # User definition
     │   ├── nix.nix               # Flakes, auto-optimise, build limits for WSL
+    │   ├── nix-ld.nix            # Run prebuilt (non-Nix) dynamic binaries
     │   ├── packages.nix          # Imports the development module
-    │   └── services.nix          # Imports services (PostgreSQL, Redis)
+    │   ├── services.nix          # Imports services (PostgreSQL, Redis, T3 Code)
+    │   └── direnv.nix            # direnv + nix-direnv
     ├── development/default.nix   # Programming languages & toolchains
     ├── services/
     │   ├── postgresql.nix        # PostgreSQL 18, localhost-only, scram-sha-256
-    │   └── redis.nix             # Redis, bound to 127.0.0.1:6379
+    │   ├── redis.nix             # Redis, bound to 127.0.0.1:6379
+    │   └── t3.nix                # T3 Code server (user service, starts with NixOS)
     └── home/                     # Home Manager modules
-        ├── shell.nix             # Bash, aliases, helper functions, CLI tools
+        ├── default.nix           # Imports all Home Manager modules
+        ├── shell.nix             # Bash, aliases, helper functions, CLI tools, ~/.local/bin on PATH
         ├── agents.nix            # Claude Code & Antigravity CLI
         └── starship/ctp-blue.toml
 ```
@@ -71,6 +78,7 @@ The username `andyhap` is hardcoded in a few places. Replace it with your own us
 - `modules/system/users.nix` → `users.users.<name>` and `description`
 - `hosts/wsl/default.nix` → `home-manager.users.<name>`
 - `home.nix` → `home.username` and `home.homeDirectory`
+- `modules/services/t3.nix` → `user` (only if you use T3 Code)
 
 Also adjust `time.timeZone` (in `hosts/wsl/default.nix`) and the PostgreSQL timezone (in `modules/services/postgresql.nix`) if you're not in Asia/Jakarta (WIB).
 
@@ -83,6 +91,20 @@ sudo nixos-rebuild switch --flake ~/nix-wsl-config#nixos
 ```
 
 Afterwards, restart WSL from PowerShell (`wsl --shutdown`) and open it again, especially if you changed `defaultUser`.
+
+### 5. (Optional) T3 Code
+
+The `t3` CLI is not a Nix package; it updates itself, so it's installed with the official installer into `~/.local/bin` (already on `PATH`, and `nix-ld` lets the prebuilt binary run):
+
+```bash
+curl -fsSL https://t3.codes/install.sh | sh
+t3 connect link   # authorize this environment for T3 Connect
+t3-restart        # start the server with the new authorization
+```
+
+On Windows, keep the T3 Code **WSL backend disabled** (Settings) so opening the app never starts WSL. The NixOS environment appears in the app through T3 Connect while NixOS is running.
+
+> If you don't use T3 Code, remove `../services/t3.nix` from `modules/system/services.nix`.
 
 ## Daily Usage
 
@@ -124,6 +146,42 @@ PostgreSQL and Redis intentionally do **not** start when WSL boots, to save reso
 
 **Redis notes:** bound to `127.0.0.1:6379`, `protected-mode` enabled, persistence uses the default RDB snapshots.
 
+### T3 Code Server
+
+Unlike the databases, the T3 Code server **starts together with NixOS**, so the environment is ready in the Windows T3 Code app (via T3 Connect, ±30–60 seconds after start) without running anything. WSL itself still only starts when you start it.
+
+| Command | Description |
+| --- | --- |
+| `t3-up` | Start the server |
+| `t3-down` | Stop the server for now (it starts again on the next NixOS start) |
+| `t3-restart` | Restart the server (e.g. after `t3 update`) |
+| `t3-status` | Service status + T3 Connect status |
+| `t3-logs` | Follow the server log |
+
+Typical day, from PowerShell:
+
+```powershell
+wsl -d NixOS      # NixOS starts, t3-server starts with it
+wsl --shutdown    # done: stop NixOS and everything in it
+```
+
+**T3 Code notes:**
+- Runs as the `t3-server` **user** service (`systemctl --user`), because T3 runs its agents in the user's systemd manager. `linger` is enabled so it starts at boot and keeps running after the terminal closes.
+- Listens only on `127.0.0.1:3774`; other devices reach it through T3 Connect, not through an open port.
+- A guard refuses to start the service while another T3 server is using `~/.t3/userdata`, so two servers never write to the same database.
+- No pairing is needed for devices that are already linked; `t3 pair` is only for adding a new device.
+- `t3 update` doesn't know about this service; run `t3-restart` afterwards.
+- While the server runs, WSL won't idle-shutdown on its own, so finish with `wsl --shutdown`.
+
+### Per-Project Environments (direnv)
+
+`direnv` with `nix-direnv` loads a project's environment automatically when you `cd` into it. Add an `.envrc` to a project that has a `flake.nix`:
+
+```bash
+echo "use flake" > .envrc
+direnv allow
+```
+
 ### Other Aliases
 
 | Alias | Command |
@@ -140,6 +198,9 @@ PostgreSQL and Redis intentionally do **not** start when WSL boots, to save reso
 - **`auto-optimise-store`** is enabled to save space on the VHDX disk.
 - Home Manager is used as a NixOS module (`useGlobalPkgs` + `useUserPackages`), so a single `rebuild` applies both the system and the user configuration.
 - External flake inputs (`claude-code`, `antigravity-nix`) are passed to modules via `specialArgs` / `extraSpecialArgs`.
+- **`nix-ld`** provides common libraries (`libstdc++`, `zlib`, `openssl`, `curl`, `glib`, `libxcrypt`) for prebuilt binaries such as the `t3` CLI, editor remote servers, or npm packages that download native binaries. Add libraries to `modules/system/nix-ld.nix` when such a binary complains about a missing `.so`.
+- **`~/.local/bin`** is on `PATH` (`home.sessionPath`) for self-updating tools installed outside Nix, like `t3`.
+- **WSL is never started automatically.** Services that start with NixOS (T3 Code) only run once you start NixOS yourself.
 
 ## Adding Things
 

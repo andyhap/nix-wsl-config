@@ -15,7 +15,9 @@ Repo ini berfungsi sebagai cadangan setup saya sekaligus referensi kalau ada yan
 | **Language Server** | `nixd`, `rust-analyzer`, `python-lsp-server` |
 | **Database** | PostgreSQL 18 · Redis (keduanya **tidak** auto-start, dijalankan saat dibutuhkan) |
 | **CLI Tools** | git, gh, starship, zoxide, eza, bat, fd, ripgrep, fzf, shellcheck, socat |
+| **Dev Environment** | `direnv` + `nix-direnv` (environment per project lewat `.envrc`) · `nix-ld` (menjalankan binary prebuilt non-Nix) |
 | **AI Agents** | [Claude Code](https://github.com/sadjow/claude-code-nix) · [Google Antigravity CLI](https://github.com/jacopone/antigravity-nix) |
+| **T3 Code** | Server [T3 Code](https://t3.codes) sebagai user service, diakses dari aplikasi T3 Code Windows lewat T3 Connect |
 | **Prompt** | Starship dengan tema Catppuccin Mocha |
 
 ## Struktur Direktori
@@ -29,17 +31,22 @@ Repo ini berfungsi sebagai cadangan setup saya sekaligus referensi kalau ada yan
 │   └── wsl/default.nix           # Host WSL: timezone, home-manager, stateVersion
 └── modules/
     ├── system/                   # Modul level sistem (NixOS)
+    │   ├── default.nix           # Import semua modul sistem
     │   ├── wsl.nix               # Pengaturan NixOS-WSL (default user)
     │   ├── users.nix             # Definisi user
     │   ├── nix.nix               # Flakes, auto-optimise, limit build untuk WSL
+    │   ├── nix-ld.nix            # Menjalankan binary dinamis prebuilt (non-Nix)
     │   ├── packages.nix          # Import modul development
-    │   └── services.nix          # Import service (PostgreSQL, Redis)
+    │   ├── services.nix          # Import service (PostgreSQL, Redis, T3 Code)
+    │   └── direnv.nix            # direnv + nix-direnv
     ├── development/default.nix   # Bahasa pemrograman & toolchain
     ├── services/
     │   ├── postgresql.nix        # PostgreSQL 18, localhost-only, scram-sha-256
-    │   └── redis.nix             # Redis, bind 127.0.0.1:6379
+    │   ├── redis.nix             # Redis, bind 127.0.0.1:6379
+    │   └── t3.nix                # Server T3 Code (user service, ikut start bersama NixOS)
     └── home/                     # Modul Home Manager
-        ├── shell.nix             # Bash, alias, fungsi helper, CLI tools
+        ├── default.nix           # Import semua modul Home Manager
+        ├── shell.nix             # Bash, alias, fungsi helper, CLI tools, ~/.local/bin di PATH
         ├── agents.nix            # Claude Code & Antigravity CLI
         └── starship/ctp-blue.toml
 ```
@@ -71,6 +78,7 @@ Username `andyhap` di-hardcode di beberapa tempat. Ganti dengan username kamu di
 - `modules/system/users.nix` → `users.users.<nama>` dan `description`
 - `hosts/wsl/default.nix` → `home-manager.users.<nama>`
 - `home.nix` → `home.username` dan `home.homeDirectory`
+- `modules/services/t3.nix` → `user` (hanya kalau memakai T3 Code)
 
 Sesuaikan juga `time.timeZone` (di `hosts/wsl/default.nix`) dan timezone PostgreSQL (di `modules/services/postgresql.nix`) kalau tidak berada di WIB.
 
@@ -83,6 +91,20 @@ sudo nixos-rebuild switch --flake ~/nix-wsl-config#nixos
 ```
 
 Setelah itu restart WSL dari PowerShell (`wsl --shutdown`) lalu buka lagi, terutama jika `defaultUser` diganti.
+
+### 5. (Opsional) T3 Code
+
+CLI `t3` bukan paket Nix karena bisa meng-update dirinya sendiri, jadi dipasang dengan installer resmi ke `~/.local/bin` (sudah ada di `PATH`, dan `nix-ld` membuat binary prebuilt-nya bisa jalan):
+
+```bash
+curl -fsSL https://t3.codes/install.sh | sh
+t3 connect link   # otorisasi environment ini untuk T3 Connect
+t3-restart        # jalankan server dengan otorisasi baru
+```
+
+Di Windows, biarkan **WSL backend** T3 Code dalam keadaan **nonaktif** (Settings) supaya membuka aplikasi tidak pernah menyalakan WSL. Environment NixOS muncul di aplikasi lewat T3 Connect selama NixOS berjalan.
+
+> Kalau tidak memakai T3 Code, hapus `../services/t3.nix` dari `modules/system/services.nix`.
 
 ## Penggunaan Sehari-hari
 
@@ -124,6 +146,42 @@ PostgreSQL dan Redis sengaja **tidak** dijalankan otomatis saat WSL start supaya
 
 **Catatan Redis:** bind ke `127.0.0.1:6379`, `protected-mode` aktif, persistence memakai RDB bawaan.
 
+### Server T3 Code
+
+Berbeda dengan database, server T3 Code **ikut start bersama NixOS**, jadi environment-nya langsung siap di aplikasi T3 Code Windows (lewat T3 Connect, ±30–60 detik setelah start) tanpa perlu menjalankan apa pun. WSL sendiri tetap hanya menyala kalau kamu yang menyalakannya.
+
+| Perintah | Fungsi |
+| --- | --- |
+| `t3-up` | Menyalakan server |
+| `t3-down` | Mematikan server sementara (akan start lagi saat NixOS dinyalakan berikutnya) |
+| `t3-restart` | Restart server (mis. setelah `t3 update`) |
+| `t3-status` | Status service + status T3 Connect |
+| `t3-logs` | Ikuti log server |
+
+Alur sehari-hari, dari PowerShell:
+
+```powershell
+wsl -d NixOS      # NixOS menyala, t3-server ikut start
+wsl --shutdown    # selesai: matikan NixOS beserta semua isinya
+```
+
+**Catatan T3 Code:**
+- Berjalan sebagai **user** service `t3-server` (`systemctl --user`), karena T3 menjalankan agent-nya di systemd milik user. `linger` aktif supaya service start saat boot dan tetap jalan walau terminal ditutup.
+- Hanya listen di `127.0.0.1:3774`; perangkat lain mengakses lewat T3 Connect, bukan lewat port yang terbuka.
+- Ada guard yang menolak start service selama server T3 lain sedang memakai `~/.t3/userdata`, jadi tidak akan ada dua server yang menulis ke database yang sama.
+- Perangkat yang sudah terhubung tidak perlu pairing ulang; `t3 pair` hanya untuk menambah perangkat baru.
+- `t3 update` tidak mengenal service ini; jalankan `t3-restart` setelahnya.
+- Selama server berjalan, WSL tidak akan idle-shutdown sendiri, jadi akhiri dengan `wsl --shutdown`.
+
+### Environment per Project (direnv)
+
+`direnv` dengan `nix-direnv` otomatis memuat environment project saat kamu `cd` ke dalamnya. Tambahkan `.envrc` di project yang punya `flake.nix`:
+
+```bash
+echo "use flake" > .envrc
+direnv allow
+```
+
 ### Alias lain
 
 | Alias | Perintah |
@@ -140,6 +198,9 @@ PostgreSQL dan Redis sengaja **tidak** dijalankan otomatis saat WSL start supaya
 - **`auto-optimise-store`** aktif untuk menghemat ruang disk VHDX.
 - Home Manager dipakai sebagai modul NixOS (`useGlobalPkgs` + `useUserPackages`), jadi cukup satu perintah `rebuild` untuk sistem dan user sekaligus.
 - Input flake eksternal (`claude-code`, `antigravity-nix`) diteruskan ke modul lewat `specialArgs` / `extraSpecialArgs`.
+- **`nix-ld`** menyediakan library umum (`libstdc++`, `zlib`, `openssl`, `curl`, `glib`, `libxcrypt`) untuk binary prebuilt seperti CLI `t3`, remote server editor, atau paket npm yang mengunduh binary native. Tambahkan library di `modules/system/nix-ld.nix` kalau binary semacam itu mengeluh soal `.so` yang hilang.
+- **`~/.local/bin`** ada di `PATH` (`home.sessionPath`) untuk tool yang meng-update dirinya sendiri dan dipasang di luar Nix, seperti `t3`.
+- **WSL tidak pernah dinyalakan otomatis.** Service yang ikut start bersama NixOS (T3 Code) hanya berjalan setelah kamu sendiri yang menyalakan NixOS.
 
 ## Menambah Sesuatu
 
