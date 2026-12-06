@@ -12,6 +12,10 @@
     fzf
   ];
 
+  home.sessionPath = [
+    "$HOME/.local/bin"
+  ];
+
   home.file.".config/starship.toml".source =
     ./starship/ctp-blue.toml;
 
