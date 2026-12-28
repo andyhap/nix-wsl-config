@@ -13,10 +13,10 @@ Repo ini berfungsi sebagai cadangan setup saya sekaligus referensi kalau ada yan
 | **Base** | NixOS 26.05 · NixOS-WSL · Home Manager (sebagai modul NixOS) |
 | **Bahasa & Toolchain** | PHP 8.4 + Composer · Node.js, Bun, pnpm · Python 3.13 + uv · Rust (rustc, cargo) · Go · JDK 21 · Android SDK (adb, Build Tools) + Gradle · GCC, Clang 21, CMake, Make |
 | **Language Server** | `nixd`, `rust-analyzer`, `python-lsp-server` |
-| **Database** | PostgreSQL 18 · Redis (keduanya **tidak** auto-start, dijalankan saat dibutuhkan) |
+| **Database** | PostgreSQL 18 · PostgreSQL 17 · Redis (semuanya **tidak** auto-start, dijalankan saat dibutuhkan) |
 | **CLI Tools** | git, gh, starship, zoxide, eza, bat, fd, ripgrep, fzf, shellcheck, socat |
 | **Dev Environment** | `direnv` + `nix-direnv` (environment per project lewat `.envrc`) · `nix-ld` (menjalankan binary prebuilt non-Nix) |
-| **AI Agents** | [Claude Code](https://github.com/sadjow/claude-code-nix) · [Google Antigravity CLI](https://github.com/jacopone/antigravity-nix) |
+| **AI Agents** | [Claude Code](https://github.com/sadjow/claude-code-nix) · [Google Antigravity CLI](https://github.com/jacopone/antigravity-nix) · [GitHub Copilot CLI](https://github.com/github/copilot-cli) |
 | **T3 Code** | Server [T3 Code](https://t3.codes) sebagai user service, diakses dari aplikasi T3 Code Windows lewat T3 Connect |
 | **Prompt** | Starship dengan tema Catppuccin Mocha |
 | **Ringan** | Journal dibatasi 100 MB · core dump tidak disimpan · tanpa `logrotate` · WSLg mati (lewat `.wslconfig`) |
@@ -46,13 +46,14 @@ Repo ini berfungsi sebagai cadangan setup saya sekaligus referensi kalau ada yan
     │   └── android.nix           # Android SDK (unfree, lisensi disetujui di sini) + Gradle
     ├── services/
     │   ├── postgresql.nix        # PostgreSQL 18, localhost-only, scram-sha-256
+    │   ├── postgresql17.nix      # PostgreSQL 17 di port 5433 (user service)
     │   ├── redis.nix             # Redis, bind 127.0.0.1:6379
     │   └── t3.nix                # Server T3 Code (user service, ikut start bersama NixOS)
     └── home/                     # Modul Home Manager
         ├── default.nix           # Import semua modul Home Manager
         ├── shell.nix             # Bash, alias, fungsi helper, CLI tools, ~/.local/bin di PATH
         ├── git.nix               # git + GitHub CLI (gh) sebagai helper login GitHub
-        ├── agents.nix            # Claude Code & Antigravity CLI
+        ├── agents.nix            # Claude Code, Antigravity CLI & Copilot CLI
         └── starship/ctp-blue.toml
 ```
 
@@ -158,20 +159,25 @@ Setelah build pertama, perintah-perintah berikut tersedia di Bash.
 
 PostgreSQL dan Redis sengaja **tidak** dijalankan otomatis saat WSL start supaya hemat resource.
 
-| PostgreSQL | Redis |
-| --- | --- |
-| `start-pg` | `start-redis` |
-| `stop-pg` | `stop-redis` |
-| `restart-pg` | `restart-redis` |
-| `status-pg` | `status-redis` |
+| PostgreSQL 18 | PostgreSQL 17 | Redis |
+| --- | --- | --- |
+| `start-pg-18` | `start-pg-17` | `start-redis` |
+| `stop-pg-18` | `stop-pg-17` | `stop-redis` |
+| `restart-pg-18` | `restart-pg-17` | `restart-redis` |
+| `status-pg-18` | `status-pg-17` | `status-redis` |
 
 **Catatan PostgreSQL:**
 - Hanya listen di `localhost:5432`, tidak terekspos ke jaringan.
-- User `postgres` login via peer auth: `sudo -u postgres psql`.
+- User `postgres` login via peer auth: `psql-18` (`sudo -u postgres psql`).
 - User/role lain wajib memakai password (`scram-sha-256`), jadi buat role dengan password dulu, misalnya:
   ```sql
   CREATE ROLE myapp WITH LOGIN PASSWORD 'secret' CREATEDB;
   ```
+
+**Catatan PostgreSQL 17:**
+- Untuk project yang servernya masih memakai 17. Hanya listen di `localhost:5433`, berdampingan dengan PostgreSQL 18 di 5432.
+- Berjalan sebagai **user** service `postgresql-17`, jadi tidak butuh `sudo`. Datanya di `~/.local/share/postgresql/17`, dibuat saat pertama kali dinyalakan.
+- `psql-17` membukanya sebagai superuser lewat socket lokal; role lain wajib memakai password.
 
 **Catatan Redis:** bind ke `127.0.0.1:6379`, `protected-mode` aktif, persistence memakai RDB bawaan.
 
@@ -228,7 +234,7 @@ direnv allow
 - **Dibuat ringan** (`modules/system/lightweight.nix`): journal dibatasi 100 MB (journal di-mmap, jadi ikut terhitung sebagai page cache), `systemd-coredump` hanya mencatat crash tanpa menyimpan core, dan `logrotate` dimatikan (sebelumnya hanya memutar `btmp`/`wtmp`).
 - **WSLg dimatikan** di sisi Windows (`guiApplications=false` di `.wslconfig`, lihat langkah Instalasi 6), sehingga Weston/PulseAudio tidak berjalan di VM.
 - Home Manager dipakai sebagai modul NixOS (`useGlobalPkgs` + `useUserPackages`), jadi cukup satu perintah `rebuild` untuk sistem dan user sekaligus.
-- Input flake eksternal (`claude-code`, `antigravity-nix`) diteruskan ke modul lewat `specialArgs` / `extraSpecialArgs`.
+- Input flake eksternal (`claude-code`, `antigravity-nix`, `nixpkgs-unstable`) diteruskan ke modul lewat `specialArgs` / `extraSpecialArgs`.
 - **`nix-ld`** menyediakan library umum (`libstdc++`, `zlib`, `openssl`, `curl`, `glib`, `libxcrypt`) untuk binary prebuilt seperti CLI `t3`, remote server editor, atau paket npm yang mengunduh binary native. Tambahkan library di `modules/system/nix-ld.nix` kalau binary semacam itu mengeluh soal `.so` yang hilang.
 - **`~/.local/bin`** ada di `PATH` (`home.sessionPath`) untuk tool yang meng-update dirinya sendiri dan dipasang di luar Nix, seperti `t3`.
 - **WSL tidak pernah dinyalakan otomatis.** Service yang ikut start bersama NixOS (T3 Code) hanya berjalan setelah kamu sendiri yang menyalakan NixOS.

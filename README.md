@@ -13,10 +13,10 @@ This repo serves as a backup of my setup and as a reference for anyone who wants
 | **Base** | NixOS 26.05 · NixOS-WSL · Home Manager (as a NixOS module) |
 | **Languages & Toolchains** | PHP 8.4 + Composer · Node.js, Bun, pnpm · Python 3.13 + uv · Rust (rustc, cargo) · Go · JDK 21 · Android SDK (adb, Build Tools) + Gradle · GCC, Clang 21, CMake, Make |
 | **Language Servers** | `nixd`, `rust-analyzer`, `python-lsp-server` |
-| **Databases** | PostgreSQL 18 · Redis (neither starts automatically; run them on demand) |
+| **Databases** | PostgreSQL 18 · PostgreSQL 17 · Redis (none start automatically; run them on demand) |
 | **CLI Tools** | git, gh, starship, zoxide, eza, bat, fd, ripgrep, fzf, shellcheck, socat |
 | **Dev Environment** | `direnv` + `nix-direnv` (per-project environments via `.envrc`) · `nix-ld` (runs prebuilt, non-Nix binaries) |
-| **AI Agents** | [Claude Code](https://github.com/sadjow/claude-code-nix) · [Google Antigravity CLI](https://github.com/jacopone/antigravity-nix) |
+| **AI Agents** | [Claude Code](https://github.com/sadjow/claude-code-nix) · [Google Antigravity CLI](https://github.com/jacopone/antigravity-nix) · [GitHub Copilot CLI](https://github.com/github/copilot-cli) |
 | **T3 Code** | [T3 Code](https://t3.codes) server as a user service, reached from the Windows T3 Code app through T3 Connect |
 | **Prompt** | Starship with the Catppuccin Mocha theme |
 | **Lightweight** | Journal capped at 100 MB · core dumps not stored · no `logrotate` · WSLg off (via `.wslconfig`) |
@@ -46,13 +46,14 @@ This repo serves as a backup of my setup and as a reference for anyone who wants
     │   └── android.nix           # Android SDK (unfree, licence accepted here) + Gradle
     ├── services/
     │   ├── postgresql.nix        # PostgreSQL 18, localhost-only, scram-sha-256
+    │   ├── postgresql17.nix      # PostgreSQL 17 on port 5433 (user service)
     │   ├── redis.nix             # Redis, bound to 127.0.0.1:6379
     │   └── t3.nix                # T3 Code server (user service, starts with NixOS)
     └── home/                     # Home Manager modules
         ├── default.nix           # Imports all Home Manager modules
         ├── shell.nix             # Bash, aliases, helper functions, CLI tools, ~/.local/bin on PATH
         ├── git.nix               # git + GitHub CLI (gh) as the GitHub login helper
-        ├── agents.nix            # Claude Code & Antigravity CLI
+        ├── agents.nix            # Claude Code, Antigravity CLI & Copilot CLI
         └── starship/ctp-blue.toml
 ```
 
@@ -158,20 +159,25 @@ After the first build, the following commands are available in Bash.
 
 PostgreSQL and Redis intentionally do **not** start when WSL boots, to save resources.
 
-| PostgreSQL | Redis |
-| --- | --- |
-| `start-pg` | `start-redis` |
-| `stop-pg` | `stop-redis` |
-| `restart-pg` | `restart-redis` |
-| `status-pg` | `status-redis` |
+| PostgreSQL 18 | PostgreSQL 17 | Redis |
+| --- | --- | --- |
+| `start-pg-18` | `start-pg-17` | `start-redis` |
+| `stop-pg-18` | `stop-pg-17` | `stop-redis` |
+| `restart-pg-18` | `restart-pg-17` | `restart-redis` |
+| `status-pg-18` | `status-pg-17` | `status-redis` |
 
 **PostgreSQL notes:**
 - Listens only on `localhost:5432`; not exposed to the network.
-- The `postgres` user logs in via peer auth: `sudo -u postgres psql`.
+- The `postgres` user logs in via peer auth: `psql-18` (`sudo -u postgres psql`).
 - Every other user/role must use a password (`scram-sha-256`), so create a role with a password first, for example:
   ```sql
   CREATE ROLE myapp WITH LOGIN PASSWORD 'secret' CREATEDB;
   ```
+
+**PostgreSQL 17 notes:**
+- For projects whose servers still run 17. Listens only on `localhost:5433`, next to PostgreSQL 18 on 5432.
+- Runs as the `postgresql-17` **user** service, so it needs no `sudo`. Data lives in `~/.local/share/postgresql/17` and is created on the first start.
+- `psql-17` opens it as superuser through the local socket; every other role needs a password.
 
 **Redis notes:** bound to `127.0.0.1:6379`, `protected-mode` enabled, persistence uses the default RDB snapshots.
 
@@ -228,7 +234,7 @@ direnv allow
 - **Kept lightweight** (`modules/system/lightweight.nix`): the journal is capped at 100 MB (it is mmap'd, so it also counts as page cache), `systemd-coredump` only logs crashes instead of storing the core, and `logrotate` is off (it only rotated `btmp`/`wtmp`).
 - **WSLg is off** on the Windows side (`guiApplications=false` in `.wslconfig`, see Installation step 6), so no Weston/PulseAudio runs in the VM.
 - Home Manager is used as a NixOS module (`useGlobalPkgs` + `useUserPackages`), so a single `rebuild` applies both the system and the user configuration.
-- External flake inputs (`claude-code`, `antigravity-nix`) are passed to modules via `specialArgs` / `extraSpecialArgs`.
+- External flake inputs (`claude-code`, `antigravity-nix`, `nixpkgs-unstable`) are passed to modules via `specialArgs` / `extraSpecialArgs`.
 - **`nix-ld`** provides common libraries (`libstdc++`, `zlib`, `openssl`, `curl`, `glib`, `libxcrypt`) for prebuilt binaries such as the `t3` CLI, editor remote servers, or npm packages that download native binaries. Add libraries to `modules/system/nix-ld.nix` when such a binary complains about a missing `.so`.
 - **`~/.local/bin`** is on `PATH` (`home.sessionPath`) for self-updating tools installed outside Nix, like `t3`.
 - **WSL is never started automatically.** Services that start with NixOS (T3 Code) only run once you start NixOS yourself.
