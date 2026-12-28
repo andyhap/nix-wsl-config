@@ -1,6 +1,10 @@
 { pkgs, ... }:
 
 {
+  imports = [
+    ./android.nix
+  ];
+
   environment.systemPackages = with pkgs; [
     # PHP
     php84
@@ -35,7 +39,6 @@
 
     # Version control
     git
-    gh
 
     # Redis CLI / tools
     redis

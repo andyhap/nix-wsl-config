@@ -11,7 +11,7 @@ Repo ini berfungsi sebagai cadangan setup saya sekaligus referensi kalau ada yan
 | Kategori | Isi |
 | --- | --- |
 | **Base** | NixOS 26.05 · NixOS-WSL · Home Manager (sebagai modul NixOS) |
-| **Bahasa & Toolchain** | PHP 8.4 + Composer · Node.js, Bun, pnpm · Python 3.13 + uv · Rust (rustc, cargo) · Go · JDK 21 · GCC, Clang 21, CMake, Make |
+| **Bahasa & Toolchain** | PHP 8.4 + Composer · Node.js, Bun, pnpm · Python 3.13 + uv · Rust (rustc, cargo) · Go · JDK 21 · Android SDK (adb, Build Tools) + Gradle · GCC, Clang 21, CMake, Make |
 | **Language Server** | `nixd`, `rust-analyzer`, `python-lsp-server` |
 | **Database** | PostgreSQL 18 · Redis (keduanya **tidak** auto-start, dijalankan saat dibutuhkan) |
 | **CLI Tools** | git, gh, starship, zoxide, eza, bat, fd, ripgrep, fzf, shellcheck, socat |
@@ -41,7 +41,9 @@ Repo ini berfungsi sebagai cadangan setup saya sekaligus referensi kalau ada yan
     │   ├── services.nix          # Import service (PostgreSQL, Redis, T3 Code)
     │   ├── direnv.nix            # direnv + nix-direnv
     │   └── lightweight.nix       # Journal kecil, core dump tidak disimpan, tanpa logrotate
-    ├── development/default.nix   # Bahasa pemrograman & toolchain
+    ├── development/
+    │   ├── default.nix           # Bahasa pemrograman & toolchain
+    │   └── android.nix           # Android SDK (unfree, lisensi disetujui di sini) + Gradle
     ├── services/
     │   ├── postgresql.nix        # PostgreSQL 18, localhost-only, scram-sha-256
     │   ├── redis.nix             # Redis, bind 127.0.0.1:6379
@@ -49,6 +51,7 @@ Repo ini berfungsi sebagai cadangan setup saya sekaligus referensi kalau ada yan
     └── home/                     # Modul Home Manager
         ├── default.nix           # Import semua modul Home Manager
         ├── shell.nix             # Bash, alias, fungsi helper, CLI tools, ~/.local/bin di PATH
+        ├── git.nix               # git + GitHub CLI (gh) sebagai helper login GitHub
         ├── agents.nix            # Claude Code & Antigravity CLI
         └── starship/ctp-blue.toml
 ```

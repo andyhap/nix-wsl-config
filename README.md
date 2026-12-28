@@ -11,7 +11,7 @@ This repo serves as a backup of my setup and as a reference for anyone who wants
 | Category | Contents |
 | --- | --- |
 | **Base** | NixOS 26.05 · NixOS-WSL · Home Manager (as a NixOS module) |
-| **Languages & Toolchains** | PHP 8.4 + Composer · Node.js, Bun, pnpm · Python 3.13 + uv · Rust (rustc, cargo) · Go · JDK 21 · GCC, Clang 21, CMake, Make |
+| **Languages & Toolchains** | PHP 8.4 + Composer · Node.js, Bun, pnpm · Python 3.13 + uv · Rust (rustc, cargo) · Go · JDK 21 · Android SDK (adb, Build Tools) + Gradle · GCC, Clang 21, CMake, Make |
 | **Language Servers** | `nixd`, `rust-analyzer`, `python-lsp-server` |
 | **Databases** | PostgreSQL 18 · Redis (neither starts automatically; run them on demand) |
 | **CLI Tools** | git, gh, starship, zoxide, eza, bat, fd, ripgrep, fzf, shellcheck, socat |
@@ -41,7 +41,9 @@ This repo serves as a backup of my setup and as a reference for anyone who wants
     │   ├── services.nix          # Imports services (PostgreSQL, Redis, T3 Code)
     │   ├── direnv.nix            # direnv + nix-direnv
     │   └── lightweight.nix       # Small journal, no core dumps kept, no logrotate
-    ├── development/default.nix   # Programming languages & toolchains
+    ├── development/
+    │   ├── default.nix           # Programming languages & toolchains
+    │   └── android.nix           # Android SDK (unfree, licence accepted here) + Gradle
     ├── services/
     │   ├── postgresql.nix        # PostgreSQL 18, localhost-only, scram-sha-256
     │   ├── redis.nix             # Redis, bound to 127.0.0.1:6379
@@ -49,6 +51,7 @@ This repo serves as a backup of my setup and as a reference for anyone who wants
     └── home/                     # Home Manager modules
         ├── default.nix           # Imports all Home Manager modules
         ├── shell.nix             # Bash, aliases, helper functions, CLI tools, ~/.local/bin on PATH
+        ├── git.nix               # git + GitHub CLI (gh) as the GitHub login helper
         ├── agents.nix            # Claude Code & Antigravity CLI
         └── starship/ctp-blue.toml
 ```
