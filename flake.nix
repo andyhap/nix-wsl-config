@@ -4,6 +4,9 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
 
+    # Only for packages that are too old in 26.05 (see modules/home/agents.nix).
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+
     nixos-wsl = {
       url = "github:nix-community/NixOS-WSL/release-26.05";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -28,6 +31,7 @@
   outputs = {
     self,
     nixpkgs,
+    nixpkgs-unstable,
     nixos-wsl,
     home-manager,
     claude-code,
@@ -38,7 +42,7 @@
       system = "x86_64-linux";
 
       specialArgs = {
-        inherit claude-code antigravity-nix;
+        inherit claude-code antigravity-nix nixpkgs-unstable;
       };
 
       modules = [

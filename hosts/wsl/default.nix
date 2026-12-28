@@ -1,4 +1,4 @@
-{ claude-code, antigravity-nix, ... }:
+{ claude-code, antigravity-nix, nixpkgs-unstable, ... }:
 
 {
   imports = [
@@ -12,7 +12,7 @@
     useUserPackages = true;
 
     extraSpecialArgs = {
-      inherit claude-code antigravity-nix;
+      inherit claude-code antigravity-nix nixpkgs-unstable;
     };
 
     users.andyhap = import ../../home.nix;
