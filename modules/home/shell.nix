@@ -32,11 +32,19 @@
       # Navigation
       croot = "cd ~/nix-wsl-config";
 
-      # PostgreSQL (on-demand)
-      start-pg = "sudo systemctl start postgresql.target";
-      stop-pg = "sudo systemctl stop postgresql.target";
-      restart-pg = "sudo systemctl restart postgresql.target";
-      status-pg = "systemctl status postgresql.target postgresql.service --no-pager";
+      # PostgreSQL 18 (on-demand system service, port 5432)
+      start-pg-18 = "sudo systemctl start postgresql.target";
+      stop-pg-18 = "sudo systemctl stop postgresql.target";
+      restart-pg-18 = "sudo systemctl restart postgresql.target";
+      status-pg-18 = "systemctl status postgresql.target postgresql.service --no-pager";
+      psql-18 = "sudo -u postgres psql";
+
+      # PostgreSQL 17 (on-demand user service, port 5433)
+      start-pg-17 = "systemctl --user start postgresql-17";
+      stop-pg-17 = "systemctl --user stop postgresql-17";
+      restart-pg-17 = "systemctl --user restart postgresql-17";
+      status-pg-17 = "systemctl --user status postgresql-17 --no-pager";
+      psql-17 = "psql -h $XDG_RUNTIME_DIR/postgresql-17 -p 5433 -d postgres";
 
       # Redis (on-demand)
       start-redis = "sudo systemctl start redis.service";
