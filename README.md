@@ -167,8 +167,11 @@ PostgreSQL and Redis intentionally do **not** start when WSL boots, to save reso
 | `stop-pg-18` | `stop-pg-17` | `stop-redis` |
 | `restart-pg-18` | `restart-pg-17` | `restart-redis` |
 | `status-pg-18` | `status-pg-17` | `status-redis` |
+| `logs-pg-18` | `logs-pg-17` | `logs-redis` |
+| `warn-pg-18` | `warn-pg-17` | `warn-redis` |
 
 **PostgreSQL notes:**
+- `logs-pg-*` follows the server log live (Ctrl+C to stop). `warn-pg-*` lists only `WARNING`/`ERROR`/`FATAL`/`PANIC` lines since boot. PostgreSQL logs everything at journal priority "info", so `journalctl -p warning` finds nothing.
 - Listens only on `localhost:5432`; not exposed to the network.
 - The `postgres` user logs in via peer auth: `psql-18` (`sudo -u postgres psql`).
 - Every other user/role must use a password (`scram-sha-256`), so create a role with a password first, for example:
@@ -181,7 +184,7 @@ PostgreSQL and Redis intentionally do **not** start when WSL boots, to save reso
 - Runs as the `postgresql-17` **user** service, so it needs no `sudo`. Data lives in `~/.local/share/postgresql/17` and is created on the first start.
 - `psql-17` opens it as superuser through the local socket; every other role needs a password.
 
-**Redis notes:** bound to `127.0.0.1:6379`, `protected-mode` enabled, persistence uses the default RDB snapshots.
+**Redis notes:** logs go to the journal through syslog with real priorities, so `warn-redis` uses `journalctl -p warning` directly. Bound to `127.0.0.1:6379`, `protected-mode` enabled, persistence uses the default RDB snapshots.
 
 ### Docker (rootless, on demand)
 
@@ -192,6 +195,7 @@ Docker runs only in **rootless** mode: `dockerd` is the `docker` **user** servic
 | `start-docker` / `stop-docker` / `restart-docker` | Start / stop / restart the daemon |
 | `status-docker` | Service status |
 | `logs-docker` | Follow the daemon log |
+| `warn-docker` | Warnings/errors since boot (`level=warning\|error\|fatal\|panic`) |
 | `dc` | `docker compose` |
 | `docker-clean` | `docker system prune` (asks before deleting) |
 
@@ -211,6 +215,7 @@ Unlike the databases, the T3 Code server **starts together with NixOS**, so the 
 | `t3-restart` | Restart the server (e.g. after `t3 update`) |
 | `t3-status` | Service status + T3 Connect status |
 | `t3-logs` | Follow the server log |
+| `t3-warn` | `WARN`/`ERROR`/`FATAL` lines since boot (first line of each entry) |
 
 Typical day, from PowerShell:
 

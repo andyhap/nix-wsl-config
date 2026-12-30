@@ -38,6 +38,9 @@
       restart-pg-18 = "sudo systemctl restart postgresql.target";
       status-pg-18 = "systemctl status postgresql.target postgresql.service --no-pager";
       psql-18 = "sudo -u postgres psql";
+      logs-pg-18 = "journalctl -u postgresql.service -n 50 -f";
+      # PostgreSQL logs everything at journal priority "info", so filter by text.
+      warn-pg-18 = "journalctl -u postgresql.service -b --no-pager -o short-iso | grep -E 'WARNING|ERROR|FATAL|PANIC' || echo 'No warnings or errors since boot'";
 
       # PostgreSQL 17 (on-demand user service, port 5433)
       start-pg-17 = "systemctl --user start postgresql-17";
@@ -45,12 +48,17 @@
       restart-pg-17 = "systemctl --user restart postgresql-17";
       status-pg-17 = "systemctl --user status postgresql-17 --no-pager";
       psql-17 = "psql -h $XDG_RUNTIME_DIR/postgresql-17 -p 5433 -d postgres";
+      logs-pg-17 = "journalctl --user -u postgresql-17 -n 50 -f";
+      warn-pg-17 = "journalctl --user -u postgresql-17 -b --no-pager -o short-iso | grep -E 'WARNING|ERROR|FATAL|PANIC' || echo 'No warnings or errors since boot'";
 
       # Redis (on-demand)
       start-redis = "sudo systemctl start redis.service";
       stop-redis = "sudo systemctl stop redis.service";
       restart-redis = "sudo systemctl restart redis.service";
       status-redis = "systemctl status redis.service --no-pager";
+      logs-redis = "journalctl -u redis.service -n 50 -f";
+      # Redis logs via syslog with real priorities, so -p works here.
+      warn-redis = "journalctl -u redis.service -b -p warning --no-pager -o short-iso";
 
       # Docker (on-demand rootless user service)
       start-docker = "systemctl --user start docker";
@@ -58,6 +66,7 @@
       restart-docker = "systemctl --user restart docker";
       status-docker = "systemctl --user status docker --no-pager";
       logs-docker = "journalctl --user -u docker -f";
+      warn-docker = "journalctl --user -u docker -b --no-pager -o short-iso | grep -E 'level=(warning|error|fatal|panic)' || echo 'No warnings or errors since boot'";
       dc = "docker compose";
       docker-clean = "docker system prune";
 
@@ -67,6 +76,7 @@
       t3-restart = "systemctl --user restart t3-server";
       t3-status = "systemctl --user status t3-server --no-pager; t3 connect status";
       t3-logs = "journalctl --user -u t3-server -f";
+      t3-warn = "journalctl --user -u t3-server -b --no-pager -o cat | grep -E '^\\[[0-9:.]+\\] (WARN|ERROR|FATAL)' || echo 'No warnings or errors since boot'";
 
       # Nix maintenance
       gc = "nix store gc";

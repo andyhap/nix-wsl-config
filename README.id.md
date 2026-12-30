@@ -167,8 +167,11 @@ PostgreSQL dan Redis sengaja **tidak** dijalankan otomatis saat WSL start supaya
 | `stop-pg-18` | `stop-pg-17` | `stop-redis` |
 | `restart-pg-18` | `restart-pg-17` | `restart-redis` |
 | `status-pg-18` | `status-pg-17` | `status-redis` |
+| `logs-pg-18` | `logs-pg-17` | `logs-redis` |
+| `warn-pg-18` | `warn-pg-17` | `warn-redis` |
 
 **Catatan PostgreSQL:**
+- `logs-pg-*` mengikuti log server secara langsung (Ctrl+C untuk berhenti). `warn-pg-*` hanya menampilkan baris `WARNING`/`ERROR`/`FATAL`/`PANIC` sejak boot. PostgreSQL mencatat semua log dengan prioritas journal "info", jadi `journalctl -p warning` tidak menemukan apa pun.
 - Hanya listen di `localhost:5432`, tidak terekspos ke jaringan.
 - User `postgres` login via peer auth: `psql-18` (`sudo -u postgres psql`).
 - User/role lain wajib memakai password (`scram-sha-256`), jadi buat role dengan password dulu, misalnya:
@@ -181,7 +184,7 @@ PostgreSQL dan Redis sengaja **tidak** dijalankan otomatis saat WSL start supaya
 - Berjalan sebagai **user** service `postgresql-17`, jadi tidak butuh `sudo`. Datanya di `~/.local/share/postgresql/17`, dibuat saat pertama kali dinyalakan.
 - `psql-17` membukanya sebagai superuser lewat socket lokal; role lain wajib memakai password.
 
-**Catatan Redis:** bind ke `127.0.0.1:6379`, `protected-mode` aktif, persistence memakai RDB bawaan.
+**Catatan Redis:** log masuk ke journal lewat syslog dengan prioritas asli, jadi `warn-redis` langsung memakai `journalctl -p warning`. Bind ke `127.0.0.1:6379`, `protected-mode` aktif, persistence memakai RDB bawaan.
 
 ### Docker (rootless, on-demand)
 
@@ -192,6 +195,7 @@ Docker hanya berjalan dalam mode **rootless**: `dockerd` adalah **user** service
 | `start-docker` / `stop-docker` / `restart-docker` | Menyalakan / mematikan / me-restart daemon |
 | `status-docker` | Status service |
 | `logs-docker` | Mengikuti log daemon |
+| `warn-docker` | Warning/error sejak boot (`level=warning\|error\|fatal\|panic`) |
 | `dc` | `docker compose` |
 | `docker-clean` | `docker system prune` (bertanya dulu sebelum menghapus) |
 
@@ -211,6 +215,7 @@ Berbeda dengan database, server T3 Code **ikut start bersama NixOS**, jadi envir
 | `t3-restart` | Restart server (mis. setelah `t3 update`) |
 | `t3-status` | Status service + status T3 Connect |
 | `t3-logs` | Ikuti log server |
+| `t3-warn` | Baris `WARN`/`ERROR`/`FATAL` sejak boot (baris pertama tiap entri) |
 
 Alur sehari-hari, dari PowerShell:
 
