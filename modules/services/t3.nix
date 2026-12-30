@@ -26,6 +26,14 @@ let
       exit 75
     fi
   '';
+
+  # WSL's appendWindowsPath only reaches processes that WSL starts itself, not
+  # systemd services, so add PowerShell by hand: T3's keep-awake (Windows sleep
+  # inhibitor) runs powershell.exe.
+  start = pkgs.writeShellScript "t3-server-start" ''
+    export PATH="$PATH:/mnt/c/Windows/System32/WindowsPowerShell/v1.0"
+    exec "$HOME/.local/bin/t3" serve --port 3774
+  '';
 in
 {
   # Start the user's systemd manager at boot (and keep it after the terminal
@@ -43,7 +51,7 @@ in
       WorkingDirectory = "%h";
       ExecStartPre = "${guard}";
       # Login shell, so providers and tools get the same PATH as a terminal.
-      ExecStart = "${pkgs.bashInteractive}/bin/bash -lc 'exec \"$HOME/.local/bin/t3\" serve --port 3774'";
+      ExecStart = "${pkgs.bashInteractive}/bin/bash -lc ${start}";
       Restart = "on-failure";
       RestartSec = 5;
       # Exit 75 = guard found another server; do not loop on it.
