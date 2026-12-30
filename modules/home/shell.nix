@@ -52,6 +52,15 @@
       restart-redis = "sudo systemctl restart redis.service";
       status-redis = "systemctl status redis.service --no-pager";
 
+      # Docker (on-demand rootless user service)
+      start-docker = "systemctl --user start docker";
+      stop-docker = "systemctl --user stop docker";
+      restart-docker = "systemctl --user restart docker";
+      status-docker = "systemctl --user status docker --no-pager";
+      logs-docker = "journalctl --user -u docker -f";
+      dc = "docker compose";
+      docker-clean = "docker system prune";
+
       # T3 Code server (user service; starts with NixOS, reached via T3 Connect)
       t3-up = "systemctl --user start t3-server";
       t3-down = "systemctl --user stop t3-server";
