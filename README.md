@@ -14,6 +14,7 @@ This repo serves as a backup of my setup and as a reference for anyone who wants
 | **Languages & Toolchains** | PHP 8.4 + Composer · Node.js, Bun, pnpm · Python 3.13 + uv · Rust (rustc, cargo) · Go · JDK 21 · Android SDK (adb, Build Tools) + Gradle · GCC, Clang 21, CMake, Make |
 | **Language Servers** | `nixd`, `rust-analyzer`, `python-lsp-server` |
 | **Databases** | PostgreSQL 18 · PostgreSQL 17 · Redis (none start automatically; run them on demand) |
+| **Containers** | Docker in rootless mode, with `docker compose` and `buildx` (does not start automatically) |
 | **CLI Tools** | git, gh, starship, zoxide, eza, bat, fd, ripgrep, fzf, shellcheck, socat |
 | **Dev Environment** | `direnv` + `nix-direnv` (per-project environments via `.envrc`) · `nix-ld` (runs prebuilt, non-Nix binaries) |
 | **AI Agents** | [Claude Code](https://github.com/sadjow/claude-code-nix) · [Google Antigravity CLI](https://github.com/jacopone/antigravity-nix) · [GitHub Copilot CLI](https://github.com/github/copilot-cli) |
@@ -38,7 +39,7 @@ This repo serves as a backup of my setup and as a reference for anyone who wants
     │   ├── nix.nix               # Flakes, auto-optimise, build limits for WSL
     │   ├── nix-ld.nix            # Run prebuilt (non-Nix) dynamic binaries
     │   ├── packages.nix          # Imports the development module
-    │   ├── services.nix          # Imports services (PostgreSQL, Redis, T3 Code)
+    │   ├── services.nix          # Imports services (PostgreSQL, Redis, Docker, T3 Code)
     │   ├── direnv.nix            # direnv + nix-direnv
     │   └── lightweight.nix       # Small journal, no core dumps kept, no logrotate
     ├── development/
@@ -48,6 +49,7 @@ This repo serves as a backup of my setup and as a reference for anyone who wants
     │   ├── postgresql.nix        # PostgreSQL 18, localhost-only, scram-sha-256
     │   ├── postgresql17.nix      # PostgreSQL 17 on port 5433 (user service)
     │   ├── redis.nix             # Redis, bound to 127.0.0.1:6379
+    │   ├── docker.nix            # Rootless Docker (user service, on demand)
     │   └── t3.nix                # T3 Code server (user service, starts with NixOS)
     └── home/                     # Home Manager modules
         ├── default.nix           # Imports all Home Manager modules
@@ -180,6 +182,23 @@ PostgreSQL and Redis intentionally do **not** start when WSL boots, to save reso
 - `psql-17` opens it as superuser through the local socket; every other role needs a password.
 
 **Redis notes:** bound to `127.0.0.1:6379`, `protected-mode` enabled, persistence uses the default RDB snapshots.
+
+### Docker (rootless, on demand)
+
+Docker runs only in **rootless** mode: `dockerd` is the `docker` **user** service under your account, so there is no root daemon, no `docker` group and no `sudo`. Like the databases it does not start when WSL boots.
+
+| Command | Description |
+| --- | --- |
+| `start-docker` / `stop-docker` / `restart-docker` | Start / stop / restart the daemon |
+| `status-docker` | Service status |
+| `logs-docker` | Follow the daemon log |
+| `dc` | `docker compose` |
+| `docker-clean` | `docker system prune` (asks before deleting) |
+
+**Docker notes:**
+- `DOCKER_HOST` points at `$XDG_RUNTIME_DIR/docker.sock` in every login shell, so `docker` and `docker compose` work without extra setup once the daemon runs.
+- Rootless containers can't publish ports below 1024; map them to a port ≥ 1024 (e.g. `8080:80`).
+- Container logs are capped at 3 × 10 MB per container. Images and volumes live in `~/.local/share/docker`; clean up with `docker-clean`.
 
 ### T3 Code Server
 

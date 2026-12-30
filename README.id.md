@@ -14,6 +14,7 @@ Repo ini berfungsi sebagai cadangan setup saya sekaligus referensi kalau ada yan
 | **Bahasa & Toolchain** | PHP 8.4 + Composer · Node.js, Bun, pnpm · Python 3.13 + uv · Rust (rustc, cargo) · Go · JDK 21 · Android SDK (adb, Build Tools) + Gradle · GCC, Clang 21, CMake, Make |
 | **Language Server** | `nixd`, `rust-analyzer`, `python-lsp-server` |
 | **Database** | PostgreSQL 18 · PostgreSQL 17 · Redis (semuanya **tidak** auto-start, dijalankan saat dibutuhkan) |
+| **Container** | Docker mode rootless, dengan `docker compose` dan `buildx` (tidak auto-start) |
 | **CLI Tools** | git, gh, starship, zoxide, eza, bat, fd, ripgrep, fzf, shellcheck, socat |
 | **Dev Environment** | `direnv` + `nix-direnv` (environment per project lewat `.envrc`) · `nix-ld` (menjalankan binary prebuilt non-Nix) |
 | **AI Agents** | [Claude Code](https://github.com/sadjow/claude-code-nix) · [Google Antigravity CLI](https://github.com/jacopone/antigravity-nix) · [GitHub Copilot CLI](https://github.com/github/copilot-cli) |
@@ -38,7 +39,7 @@ Repo ini berfungsi sebagai cadangan setup saya sekaligus referensi kalau ada yan
     │   ├── nix.nix               # Flakes, auto-optimise, limit build untuk WSL
     │   ├── nix-ld.nix            # Menjalankan binary dinamis prebuilt (non-Nix)
     │   ├── packages.nix          # Import modul development
-    │   ├── services.nix          # Import service (PostgreSQL, Redis, T3 Code)
+    │   ├── services.nix          # Import service (PostgreSQL, Redis, Docker, T3 Code)
     │   ├── direnv.nix            # direnv + nix-direnv
     │   └── lightweight.nix       # Journal kecil, core dump tidak disimpan, tanpa logrotate
     ├── development/
@@ -48,6 +49,7 @@ Repo ini berfungsi sebagai cadangan setup saya sekaligus referensi kalau ada yan
     │   ├── postgresql.nix        # PostgreSQL 18, localhost-only, scram-sha-256
     │   ├── postgresql17.nix      # PostgreSQL 17 di port 5433 (user service)
     │   ├── redis.nix             # Redis, bind 127.0.0.1:6379
+    │   ├── docker.nix            # Docker rootless (user service, on-demand)
     │   └── t3.nix                # Server T3 Code (user service, ikut start bersama NixOS)
     └── home/                     # Modul Home Manager
         ├── default.nix           # Import semua modul Home Manager
@@ -180,6 +182,23 @@ PostgreSQL dan Redis sengaja **tidak** dijalankan otomatis saat WSL start supaya
 - `psql-17` membukanya sebagai superuser lewat socket lokal; role lain wajib memakai password.
 
 **Catatan Redis:** bind ke `127.0.0.1:6379`, `protected-mode` aktif, persistence memakai RDB bawaan.
+
+### Docker (rootless, on-demand)
+
+Docker hanya berjalan dalam mode **rootless**: `dockerd` adalah **user** service `docker` di akunmu, jadi tidak ada daemon root, grup `docker`, maupun `sudo`. Seperti database, Docker tidak dijalankan otomatis saat WSL start.
+
+| Perintah | Keterangan |
+| --- | --- |
+| `start-docker` / `stop-docker` / `restart-docker` | Menyalakan / mematikan / me-restart daemon |
+| `status-docker` | Status service |
+| `logs-docker` | Mengikuti log daemon |
+| `dc` | `docker compose` |
+| `docker-clean` | `docker system prune` (bertanya dulu sebelum menghapus) |
+
+**Catatan Docker:**
+- `DOCKER_HOST` diarahkan ke `$XDG_RUNTIME_DIR/docker.sock` di setiap login shell, jadi `docker` dan `docker compose` langsung bisa dipakai begitu daemon menyala.
+- Container rootless tidak bisa mem-publish port di bawah 1024; petakan ke port ≥ 1024 (misalnya `8080:80`).
+- Log container dibatasi 3 × 10 MB per container. Image dan volume tersimpan di `~/.local/share/docker`; bersihkan dengan `docker-clean`.
 
 ### Server T3 Code
 
