@@ -10,7 +10,7 @@ This repo serves as a backup of my setup and as a reference for anyone who wants
 
 | Category | Contents |
 | --- | --- |
-| **Base** | NixOS 26.05 · NixOS-WSL · Home Manager (as a NixOS module) |
+| **Base** | NixOS 26.11 · NixOS-WSL · Home Manager (as a NixOS module) |
 | **Languages & Toolchains** | PHP 8.4 + Composer · Node.js, Bun, pnpm · Python 3.13 + uv · Rust (rustc, cargo) · Go · JDK 21 · Android SDK (adb, Build Tools) + Gradle · GCC, Clang 21, CMake, Make |
 | **Language Servers** | `nixd`, `rust-analyzer`, `python-lsp-server` |
 | **Databases** | PostgreSQL 18 · PostgreSQL 17 · Redis (none start automatically; run them on demand) |

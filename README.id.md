@@ -10,7 +10,7 @@ Repo ini berfungsi sebagai cadangan setup saya sekaligus referensi kalau ada yan
 
 | Kategori | Isi |
 | --- | --- |
-| **Base** | NixOS 26.05 · NixOS-WSL · Home Manager (sebagai modul NixOS) |
+| **Base** | NixOS 26.11 · NixOS-WSL · Home Manager (sebagai modul NixOS) |
 | **Bahasa & Toolchain** | PHP 8.4 + Composer · Node.js, Bun, pnpm · Python 3.13 + uv · Rust (rustc, cargo) · Go · JDK 21 · Android SDK (adb, Build Tools) + Gradle · GCC, Clang 21, CMake, Make |
 | **Language Server** | `nixd`, `rust-analyzer`, `python-lsp-server` |
 | **Database** | PostgreSQL 18 · PostgreSQL 17 · Redis (semuanya **tidak** auto-start, dijalankan saat dibutuhkan) |
