@@ -4,10 +4,10 @@
 
 {
   # The journal is mmap'd and counted as page cache; keep it small.
-  services.journald.extraConfig = ''
-    SystemMaxUse=100M
-    SystemMaxFileSize=16M
-  '';
+  services.journald.settings.Journal = {
+    SystemMaxUse = "100M";
+    SystemMaxFileSize = "16M";
+  };
 
   # Log crashes, but don't hold a large process's core in memory or on disk.
   systemd.coredump.settings.Coredump = {
